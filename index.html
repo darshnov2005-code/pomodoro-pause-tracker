@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pomodoro + Pause Tracker</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #1a1d27;
+      --text: #e8eaed;
+      --muted: #9aa0a6;
+      --work: #4caf50;
+      --break: #2196f3;
+      --pause: #ff7043;
+      --danger: #ef5350;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 32px;
+      text-align: center;
+      max-width: 360px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 32px 40px;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      text-align: center;
+    }
+    .mode {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .mode.work { color: var(--work); }
+    .mode.break { color: var(--break); }
+    .timer {
+      font-size: 4.5rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.04em;
+      margin-bottom: 8px;
+      line-height: 1;
+    }
+    .session-info {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-bottom: 28px;
+    }
+    .controls {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 28px;
+    }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 22px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    #btn-start {
+      background: var(--work);
+      color: #fff;
+      min-width: 110px;
+    }
+    #btn-start.paused {
+      background: var(--pause);
+    }
+    #btn-reset {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid #333;
+    }
+    #btn-reset:hover { border-color: var(--muted); color: var(--text); }
+
+    /* Pause tracker panel */
+    .pause-panel {
+      background: rgba(255, 112, 67, 0.12);
+      border: 1px solid rgba(255, 112, 67, 0.35);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-top: 8px;
+    }
+    .pause-panel.hidden { display: none; }
+    .pause-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--pause);
+      margin-bottom: 4px;
+    }
+    .pause-time {
+      font-size: 2rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--pause);
+    }
+    .pause-total {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    /* Floating always-visible pause badge (top-right) */
+    #float-pause {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      background: var(--pause);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      font-size: 1.1rem;
+      box-shadow: 0 4px 20px rgba(255, 112, 67, 0.45);
+      display: none;
+      z-index: 1000;
+      align-items: center;
+      gap: 8px;
+    }
+    #float-pause.visible { display: flex; }
+    #float-pause .label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      opacity: 0.9;
+      letter-spacing: 0.04em;
+    }
+
+    .settings {
+      margin-top: 28px;
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .setting {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .setting label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .setting input {
+      width: 64px;
+      background: #12141c;
+      border: 1px solid #2a2d3a;
+      border-radius: 8px;
+      color: var(--text);
+      text-align: center;
+      padding: 6px;
+      font-size: 0.95rem;
+    }
+    footer {
+      margin-top: 40px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="float-pause">
+    <span class="label">Paused</span>
+    <span id="float-time">00:00</span>
+  </div>
+
+  <h1>Pomodoro + Pause Tracker</h1>
+  <p class="subtitle">When you pause, a second timer starts so you can see exactly how long you stayed away.</p>
+
+  <div class="card">
+    <div class="mode" id="mode-label">Work</div>
+    <div class="timer" id="main-timer">25:00</div>
+    <div class="session-info" id="session-info">Session 1 · Work</div>
+
+    <div class="controls">
+      <button id="btn-start">Start</button>
+      <button id="btn-reset">Reset</button>
+    </div>
+
+    <div class="pause-panel hidden" id="pause-panel">
+      <div class="pause-label">Currently paused for</div>
+      <div class="pause-time" id="current-pause">00:00</div>
+      <div class="pause-total" id="total-pause">Total pause time this session: 00:00</div>
+    </div>
+  </div>
+
+  <div class="settings">
+    <div class="setting">
+      <label>Work (min)</label>
+      <input type="number" id="work-min" value="25" min="1" max="90" />
+    </div>
+    <div class="setting">
+      <label>Break (min)</label>
+      <input type="number" id="break-min" value="5" min="1" max="30" />
+    </div>
+  </div>
+
+  <footer>Open this page and leave it running while you study. Pause the timer → the orange counter starts.</footer>
+
+  <script>
+    // State
+    let workMinutes = 25;
+    let breakMinutes = 5;
+    let isWork = true;
+    let remainingSeconds = workMinutes * 60;
+    let isRunning = false;
+    let isPaused = false;
+    let sessionCount = 1;
+
+    // Pause tracking
+    let currentPauseSeconds = 0;
+    let totalPauseSeconds = 0;
+    let pauseInterval = null;
+    let mainInterval = null;
+
+    // DOM
+    const mainTimerEl = document.getElementById("main-timer");
+    const modeLabel = document.getElementById("mode-label");
+    const sessionInfo = document.getElementById("session-info");
+    const btnStart = document.getElementById("btn-start");
+    const btnReset = document.getElementById("btn-reset");
+    const pausePanel = document.getElementById("pause-panel");
+    const currentPauseEl = document.getElementById("current-pause");
+    const totalPauseEl = document.getElementById("total-pause");
+    const floatPause = document.getElementById("float-pause");
+    const floatTime = document.getElementById("float-time");
+    const workInput = document.getElementById("work-min");
+    const breakInput = document.getElementById("break-min");
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+    }
+
+    function updateMainDisplay() {
+      mainTimerEl.textContent = formatTime(remainingSeconds);
+      modeLabel.textContent = isWork ? "Work" : "Break";
+      modeLabel.className = "mode " + (isWork ? "work" : "break");
+      sessionInfo.textContent = `Session ${sessionCount} · ${isWork ? "Work" : "Break"}`;
+    }
+
+    function updatePauseDisplay() {
+      currentPauseEl.textContent = formatTime(currentPauseSeconds);
+      totalPauseEl.textContent = `Total pause time this session: ${formatTime(totalPauseSeconds)}`;
+      floatTime.textContent = formatTime(currentPauseSeconds);
+    }
+
+    function startPauseTimer() {
+      if (pauseInterval) return;
+      pausePanel.classList.remove("hidden");
+      floatPause.classList.add("visible");
+      pauseInterval = setInterval(() => {
+        currentPauseSeconds++;
+        totalPauseSeconds++;
+        updatePauseDisplay();
+      }, 1000);
+    }
+
+    function stopPauseTimer() {
+      if (pauseInterval) {
+        clearInterval(pauseInterval);
+        pauseInterval = null;
+      }
+      // Keep current pause shown until resume finishes, but hide floating badge when not paused
+      floatPause.classList.remove("visible");
+      // Reset current pause counter for next pause, keep total
+      currentPauseSeconds = 0;
+      updatePauseDisplay();
+      // Hide panel only if total is also zero (after full reset)
+      if (totalPauseSeconds === 0) {
+        pausePanel.classList.add("hidden");
+      }
+    }
+
+    function tick() {
+      if (remainingSeconds <= 0) {
+        // Switch mode
+        clearInterval(mainInterval);
+        mainInterval = null;
+        isRunning = false;
+        isPaused = false;
+        stopPauseTimer();
+
+        if (isWork) {
+          isWork = false;
+          remainingSeconds = breakMinutes * 60;
+          // Optional: play a short sound or just update
+        } else {
+          isWork = true;
+          sessionCount++;
+          remainingSeconds = workMinutes * 60;
+        }
+        updateMainDisplay();
+        btnStart.textContent = "Start";
+        btnStart.classList.remove("paused");
+        return;
+      }
+      remainingSeconds--;
+      updateMainDisplay();
+    }
+
+    function startTimer() {
+      if (isRunning && !isPaused) return;
+
+      // Coming out of pause
+      if (isPaused) {
+        isPaused = false;
+        stopPauseTimer();
+        btnStart.textContent = "Pause";
+        btnStart.classList.remove("paused");
+        // Continue the main interval
+        if (!mainInterval) {
+          mainInterval = setInterval(tick, 1000);
+        }
+        isRunning = true;
+        return;
+      }
+
+      // Fresh start
+      isRunning = true;
+      isPaused = false;
+      btnStart.textContent = "Pause";
+      btnStart.classList.remove("paused");
+      mainInterval = setInterval(tick, 1000);
+    }
+
+    function pauseTimer() {
+      if (!isRunning || isPaused) return;
+      isPaused = true;
+      clearInterval(mainInterval);
+      mainInterval = null;
+      btnStart.textContent = "Resume";
+      btnStart.classList.add("paused");
+      startPauseTimer();
+    }
+
+    function resetTimer() {
+      clearInterval(mainInterval);
+      mainInterval = null;
+      stopPauseTimer();
+      isRunning = false;
+      isPaused = false;
+      isWork = true;
+      sessionCount = 1;
+      remainingSeconds = workMinutes * 60;
+      currentPauseSeconds = 0;
+      totalPauseSeconds = 0;
+      updateMainDisplay();
+      updatePauseDisplay();
+      pausePanel.classList.add("hidden");
+      floatPause.classList.remove("visible");
+      btnStart.textContent = "Start";
+      btnStart.classList.remove("paused");
+    }
+
+    // Button handlers
+    btnStart.addEventListener("click", () => {
+      if (!isRunning || isPaused) {
+        startTimer();
+      } else {
+        pauseTimer();
+      }
+    });
+
+    btnReset.addEventListener("click", resetTimer);
+
+    // Settings
+    workInput.addEventListener("change", () => {
+      workMinutes = Math.max(1, parseInt(workInput.value) || 25);
+      workInput.value = workMinutes;
+      if (!isRunning && isWork) {
+        remainingSeconds = workMinutes * 60;
+        updateMainDisplay();
+      }
+    });
+    breakInput.addEventListener("change", () => {
+      breakMinutes = Math.max(1, parseInt(breakInput.value) || 5);
+      breakInput.value = breakMinutes;
+      if (!isRunning && !isWork) {
+        remainingSeconds = breakMinutes * 60;
+        updateMainDisplay();
+      }
+    });
+
+    // Init
+    updateMainDisplay();
+    updatePauseDisplay();
+  </script>
+</body>
+</html>
